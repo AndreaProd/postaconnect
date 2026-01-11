@@ -46,7 +46,7 @@ class SiteController extends Controller
             'verbs' => [
                 'class' => VerbFilter::class,
                 'actions' => [
-                    'logout' => ['post'],
+                    'logout' => ['get','post'],
                 ],
             ],
         ];
@@ -91,7 +91,19 @@ class SiteController extends Controller
 
         $model = new LoginForm();
         if ($model->load(Yii::$app->request->post()) && $model->login()) {
-            return $this->goBack();
+            // Post-login routing basato su RBAC (estendibile):
+            // - admin (accessBackend) -> backend dashboard
+            // - customer (o altri) -> homepage frontend
+            try {
+                if (Yii::$app->user->can('accessBackend')) {
+                    $backendUrl = Yii::$app->params['backendUrl'] ?? '/backend/web';
+                    return $this->redirect(rtrim($backendUrl, '/') . '/');
+                }
+            } catch (\Throwable $e) {
+                // Se RBAC non è disponibile (es. migrazioni non eseguite), fallback a home.
+            }
+
+            return $this->goHome();
         }
 
         $model->password = '';

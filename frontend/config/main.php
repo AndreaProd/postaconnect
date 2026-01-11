@@ -14,7 +14,13 @@ return [
     'controllerNamespace' => 'frontend\controllers',
     'components' => [
         'request' => [
+            'enableCsrfValidation' => true,
             'csrfParam' => '_csrf-frontend',
+            'csrfCookie' => [
+                'httpOnly' => true,
+                'secure' => true,
+                'sameSite' => 'Lax',
+            ],
         ],
         'user' => [
             'identityClass' => 'common\models\User',
@@ -24,6 +30,11 @@ return [
         'session' => [
             // this is the name of the session cookie used for login on the frontend
             'name' => 'advanced-frontend',
+            'cookieParams' => [
+                'httpOnly' => true,
+                'secure' => true,
+                'sameSite' => 'Lax',
+            ],
         ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
@@ -37,14 +48,12 @@ return [
         'errorHandler' => [
             'errorAction' => 'site/error',
         ],
-        /*
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
             ],
         ],
-        */
     ],
     'params' => $params,
 ];

@@ -28,6 +28,9 @@ class User extends ActiveRecord implements IdentityInterface
     public const STATUS_DELETED = 0;
     public const STATUS_INACTIVE = 9;
     public const STATUS_ACTIVE = 10;
+
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_CUSTOMER = 'customer';
     /**
      * {@inheritdoc}
      */
@@ -208,5 +211,64 @@ class User extends ActiveRecord implements IdentityInterface
     public function removePasswordResetToken()
     {
         $this->password_reset_token = null;
+    }
+
+    public function getRole(): string
+    {
+        try {
+            $authManager = Yii::$app->authManager ?? null;
+            if ($authManager === null) {
+                return self::ROLE_CUSTOMER;
+            }
+
+            $userId = (string) $this->getId();
+            $roles = $authManager->getRolesByUser($userId);
+
+            if (isset($roles[self::ROLE_ADMIN])) {
+                return self::ROLE_ADMIN;
+            }
+            if (isset($roles[self::ROLE_CUSTOMER])) {
+                return self::ROLE_CUSTOMER;
+            }
+
+            if (!empty($roles)) {
+                return array_key_first($roles);
+            }
+        } catch (\Throwable $e) {
+            // ignore and fallback
+        }
+
+        return self::ROLE_CUSTOMER;
+    }
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+
+        if (!$insert) {
+            return;
+        }
+
+        try {
+            $authManager = Yii::$app->authManager ?? null;
+            if ($authManager === null) {
+                return;
+            }
+
+            $userId = (string) $this->getId();
+            $existingRoles = $authManager->getRolesByUser($userId);
+            if (!empty($existingRoles)) {
+                return;
+            }
+
+            $customerRole = $authManager->getRole(self::ROLE_CUSTOMER);
+            if ($customerRole === null) {
+                return;
+            }
+
+            $authManager->assign($customerRole, $userId);
+        } catch (\Throwable $e) {
+            // ignore (e.g. RBAC tables not migrated yet)
+        }
     }
 }
